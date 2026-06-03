@@ -1,0 +1,41 @@
+name: Daily News Briefing Pipeline
+
+on:
+  schedule:
+    # 14:00 UTC runs exactly at 7:00 AM PDT / 6:00 AM PST
+    - cron: '0 14 * * *'
+  workflow_dispatch: # Allows you to manually trigger the code from GitHub's UI to test it
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Code Repository
+      uses: actions/checkout@v4
+
+    - name: Set up Python Environment
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: 'pip'
+
+    - name: Install Network & AI Libraries
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Execute Aggregator Script
+      env:
+        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        GMAIL_USER: ${{ secrets.GMAIL_USER }}
+        GMAIL_PASSWORD: ${{ secrets.GMAIL_PASSWORD }}
+      run: python main.py
+
+    - name: Commit and Push to Archive File
+      run: |
+        git config --global user.name "GitHub Actions Automation"
+        git config --global user.email "actions@github.com"
+        git add ARCHIVE.md
+        git commit -m "Automated Sync: Appended daily news archive brief [skip ci]" || echo "No changes to commit"
+        git push
